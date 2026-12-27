@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal EXE &amp; APK Builder — GitHub Actions Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-blue-600 to-emerald-500 p-0.5 shadow-lg shadow-indigo-500/20 shrink-0">
+          <div class="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center">
+            <i data-lucide="package-check" class="w-5 h-5 text-indigo-400"></i>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white truncate">Universal EXE &amp; APK Builder</h1>
+          <p class="text-xs text-slate-400 truncate">Drop any web app ZIP &rarr; Build Windows .exe &amp; Android .apk via GitHub Actions</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="connBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Token Needed</span>
+        </span>
+        <button id="toggleSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span>GitHub Setup</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- GitHub Setup Panel -->
+    <section id="settingsPanel" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="github" class="w-4 h-4 text-indigo-400"></i>
+            <span>GitHub Repository &amp; Token (Saved Only in Your Browser)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Needs a GitHub Personal Access Token with <code class="text-indigo-300">repo</code> + <code class="text-indigo-300">workflow</code> scopes.</p>
+        </div>
+        <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Universal-EXE-APK-Builder" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Create Token on GitHub</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="ghOwner" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Owner / Username</label>
+          <input id="ghOwner" type="text" value="bramhalab1809" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="ghRepo" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Repository</label>
+          <input id="ghRepo" type="text" value="exe-apk-installer" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="ghBranch" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Branch</label>
+          <input id="ghBranch" type="text" value="main" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <input id="ghToken" type="password" placeholder="Paste GitHub Token (ghp_... or github_pat_...)" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          <button id="toggleTokenVis" type="button" title="Show/Hide token" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <button id="saveConnBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center justify-center gap-1.5 shrink-0">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Save &amp; Test</span>
+        </button>
+        <button id="clearConnBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition shrink-0">
+          Clear
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left: Upload & Trigger -->
+      <section class="lg:col-span-7 rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-400"></i>
+            <span>1. Upload Project ZIP</span>
+          </h2>
+          <span class="text-[11px] text-slate-400">Max ~25 MB (exclude node_modules)</span>
+        </div>
+
+        <div id="dropZone" class="relative rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500/70 bg-slate-950/70 p-6 sm:p-8 text-center cursor-pointer transition">
+          <input id="zipInput" type="file" accept=".zip" class="hidden" />
+          <div id="dropEmpty" class="space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center mx-auto">
+              <i data-lucide="file-archive" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-200">Drop your app <code class="text-indigo-300">.zip</code> here or click to browse</p>
+            <p class="text-xs text-slate-400">Works with Questify CA, NIOS Hub, or any Vite/React web app ZIP</p>
+          </div>
+          <div id="dropSelected" class="hidden space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
+              <i data-lucide="check-circle" class="w-6 h-6"></i>
+            </div>
+            <p id="selectedFileName" class="text-sm font-bold text-white break-all"></p>
+            <p id="selectedFileMeta" class="text-xs text-slate-400"></p>
+            <button id="clearFileBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i> Change ZIP
+            </button>
+          </div>
+        </div>
+
+        <!-- Target Selection -->
+        <div class="space-y-2">
+          <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">2. Choose Build Target</label>
+          <div class="grid grid-cols-3 gap-2" id="targetGroup">
+            <button type="button" data-target="both" class="target-btn px-3 py-2.5 rounded-xl border text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition bg-indigo-600/20 border-indigo-500 text-indigo-200">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+              <span>Both (EXE + APK)</span>
+            </button>
+            <button type="button" data-target="exe" class="target-btn px-3 py-2.5 rounded-xl border text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
+              <i data-lucide="monitor" class="w-4 h-4"></i>
+              <span>Windows .EXE</span>
+            </button>
+            <button type="button" data-target="apk" class="target-btn px-3 py-2.5 rounded-xl border text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+              <span>Android .APK</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional App Metadata -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="optAppName" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">App Display Name (Optional)</label>
+            <input id="optAppName" type="text" placeholder="Auto from package.json (e.g. Questify CA)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="optAppId" class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Android Package ID (Optional)</label>
+            <input id="optAppId" type="text" placeholder="Auto (e.g. com.bramhalab.questifyca)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Primary Action Button -->
+        <button id="startBuildBtn" type="button" class="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="rocket" class="w-4 h-4"></i>
+          <span id="startBuildLabel">Upload ZIP &amp; Build EXE + APK</span>
+        </button>
+
+        <!-- Step Progress Log -->
+        <div id="progressBox" class="hidden rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="progressTitle" class="font-semibold text-indigo-300">Uploading ZIP...</span>
+            <span id="progressPct" class="font-mono text-slate-400">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 10%"></div>
+          </div>
+          <p id="progressDetail" class="text-[11px] text-slate-400"></p>
+        </div>
+      </section>
+
+      <!-- Right: Live Builds & Downloads -->
+      <section class="lg:col-span-5 rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 flex flex-col space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+            <span>Live Builds &amp; Downloads</span>
+          </h2>
+          <div class="flex items-center gap-1.5">
+            <span id="pollIndicator" class="hidden text-[11px] font-semibold text-indigo-300 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span> Live
+            </span>
+            <button id="refreshRunsBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="runsContainer" class="flex-1 space-y-3 overflow-y-auto max-h-[520px] pr-0.5">
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-5 text-center space-y-2">
+            <i data-lucide="inbox" class="w-7 h-7 text-slate-600 mx-auto"></i>
+            <p class="text-xs font-semibold text-slate-300">No builds loaded yet</p>
+            <p class="text-[11px] text-slate-500">Save your GitHub token above to view recent .EXE and .APK downloads or start a new build.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Footer Note -->
+    <footer class="text-center text-[11px] text-slate-500 pt-2">
+      Host this single <code class="text-slate-400">index.html</code> on GitHub Pages in your <code class="text-slate-400">exe-apk-installer</code> repo (Settings &rarr; Pages &rarr; main / root) for 1-click access anytime.
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border transition"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

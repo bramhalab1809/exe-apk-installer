@@ -1,0 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .drop-active { border-color: #6366f1 !important; background: rgba(99, 102, 241, 0.12) !important; }
+    @keyframes pulse-bar { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+    .animate-bar { animation: pulse-bar 1.6s ease-in-out infinite; }
