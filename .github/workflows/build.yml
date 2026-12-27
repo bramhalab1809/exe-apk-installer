@@ -1,7 +1,16 @@
-name: Build Windows EXE
+name: Build Windows EXE (Universal)
 
 on:
   workflow_dispatch:
+    inputs:
+      zip_file:
+        description: 'ZIP filename in repo root (leave blank to auto-detect)'
+        required: false
+        default: ''
+      artifact_name:
+        description: 'Output artifact name (optional, auto-reads package.json)'
+        required: false
+        default: ''
 
 jobs:
   build:
@@ -16,19 +25,44 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Extract uploaded ZIP
+      - name: Extract App ZIP
+        id: extract
         shell: pwsh
         run: |
-          Expand-Archive -Path "remix-ca-hub.zip" -DestinationPath "app-source" -Force
-          if (!(Test-Path "app-source/package.json")) {
-            throw "ZIP ke root mein package.json nahi mila."
+          $zip = "${{ inputs.zip_file }}".Trim()
+          if (-not $zip) {
+            $zips = Get-ChildItem -Path . -Filter *.zip -File | Sort-Object LastWriteTime -Descending
+            if ($zips.Count -eq 0) { throw "Repo root mein koi .zip file nahi mili." }
+            $zip = $zips[0].Name
           }
+          if (!(Test-Path $zip)) { throw "ZIP file not found: $zip" }
+          Write-Host "Using ZIP: $zip"
+
+          Expand-Archive -Path $zip -DestinationPath "raw-extract" -Force
+          if (Test-Path "raw-extract/package.json") {
+            Move-Item "raw-extract" "app-source"
+          } else {
+            $sub = Get-ChildItem -Path "raw-extract" -Directory | Select-Object -First 1
+            if ($sub -and (Test-Path (Join-Path $sub.FullName "package.json"))) {
+              Move-Item $sub.FullName "app-source"
+            } else {
+              throw "ZIP ke andar package.json nahi mila."
+            }
+          }
+
+          $pkg = Get-Content "app-source/package.json" -Raw | ConvertFrom-Json
+          $name = "${{ inputs.artifact_name }}".Trim()
+          if (-not $name) {
+            $rawName = if ($pkg.name) { $pkg.name } else { [IO.Path]::GetFileNameWithoutExtension($zip) }
+            $name = ($rawName -replace '[^a-zA-Z0-9_-]', '-') + "-Windows-EXE"
+          }
+          "artifact_name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Install dependencies
         working-directory: app-source
         run: |
           npm install --legacy-peer-deps
-          npm install --no-save --legacy-peer-deps electron electron-builder
+          npm install --no-save --legacy-peer-deps electron@^34.0.0 electron-builder@^25.1.8
 
       - name: Build application
         working-directory: app-source
@@ -36,11 +70,22 @@ jobs:
 
       - name: Create Windows EXE
         working-directory: app-source
-        run: npx electron-builder --win portable nsis --config electron-builder.json
+        shell: pwsh
+        run: |
+          if (Test-Path "electron-builder.json") {
+            npx electron-builder --win portable nsis --config electron-builder.json
+          } else {
+            npx electron-builder --win portable nsis
+          }
 
       - name: Upload EXE files
         uses: actions/upload-artifact@v4
         with:
-          name: Questify-Windows-EXE
-          path: app-source/release-builds/*.exe
+          name: ${{ steps.extract.outputs.artifact_name }}
+          path: |
+            app-source/release/*.exe
+            app-source/release-builds/*.exe
+            app-source/dist/*.exe
+            app-source/dist-electron/*.exe
           if-no-files-found: error
+          retention-days: 14

@@ -1,15 +1,27 @@
-
-name: Build NIOS Hub Android APK
+name: Build Android APK (Universal)
 
 on:
   workflow_dispatch:
+    inputs:
+      zip_file:
+        description: 'ZIP filename in repo root (leave blank to auto-detect)'
+        required: false
+        default: ''
+      app_name:
+        description: 'App display name (optional, auto-reads package.json)'
+        required: false
+        default: ''
+      app_id:
+        description: 'Android package ID e.g. com.bramhalab.myapp (optional)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   build-android:
-    name: Build NIOS Hub APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -39,37 +51,76 @@ jobs:
           set -euo pipefail
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extract NIOS Hub ZIP
+      - name: Extract App ZIP
+        id: extract
         shell: bash
         run: |
           set -euo pipefail
-
-          test -f nios-hub.zip || {
-            echo "ERROR: nios-hub.zip not found in repository root."
+          ZIP="${{ inputs.zip_file }}"
+          if [ -z "$ZIP" ]; then
+            ZIP=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+          fi
+          test -n "$ZIP" && test -f "$ZIP" || {
+            echo "ERROR: Repo root mein koi .zip file nahi mili."
             exit 1
           }
+          echo "Using ZIP: $ZIP"
 
-          mkdir -p app-source
-          unzip -q nios-hub.zip -d app-source
+          mkdir -p raw-extract
+          unzip -q "$ZIP" -d raw-extract
 
-          test -f app-source/package.json || {
-            echo "ERROR: package.json not found."
-            exit 1
+          if [ -f raw-extract/package.json ]; then
+            mv raw-extract app-source
+          else
+            SUB=$(find raw-extract -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            if [ -n "$SUB" ] && [ -f "$SUB/package.json" ]; then
+              mv "$SUB" app-source
+            else
+              echo "ERROR: ZIP ke andar package.json nahi mila."
+              exit 1
+            fi
+          fi
+
+          PKG_NAME=$(node -e "const p=require('./app-source/package.json'); console.log(p.name||'app')")
+          CLEAN_SLUG=$(echo "$PKG_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]//g')
+          [ -z "$CLEAN_SLUG" ] && CLEAN_SLUG="webapp"
+
+          APP_NAME="${{ inputs.app_name }}"
+          [ -z "$APP_NAME" ] && APP_NAME="$PKG_NAME"
+
+          APP_ID="${{ inputs.app_id }}"
+          [ -z "$APP_ID" ] && APP_ID="com.bramhalab.${CLEAN_SLUG}"
+
+          ARTIFACT_NAME=$(echo "$APP_NAME" | sed 's/[^a-zA-Z0-9_-]/-/g')-Android-APK
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+          echo "app_name=$APP_NAME" >> "$GITHUB_OUTPUT"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure capacitor.config.json
+        working-directory: app-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            cat << JSON > capacitor.config.json
+          {
+            "appId": "${{ steps.extract.outputs.app_id }}",
+            "appName": "${{ steps.extract.outputs.app_name }}",
+            "webDir": "dist",
+            "android": {
+              "allowMixedContent": false,
+              "backgroundColor": "#090D16"
+            }
           }
-
-          test -f app-source/capacitor.config.json || {
-            echo "ERROR: capacitor.config.json not found."
-            exit 1
-          }
+          JSON
+          fi
 
       - name: Install dependencies
         working-directory: app-source
         shell: bash
         run: |
           set -euo pipefail
-
           npm install --legacy-peer-deps
-
           npm install --no-save --legacy-peer-deps \
             @capacitor/core@7 \
             @capacitor/cli@7 \
@@ -81,23 +132,39 @@ jobs:
         run: |
           set -euo pipefail
           npm run build
-
           test -f dist/index.html || {
             echo "ERROR: dist/index.html not found."
             exit 1
           }
 
-      - name: Initialize or sync Android project
+      - name: Initialize & sync Android project
         working-directory: app-source
         shell: bash
         run: |
           set -euo pipefail
-
           if [ ! -d android ]; then
             npx cap add android
           fi
-
           npx cap sync android
+
+      - name: Apply App Icon if present
+        working-directory: app-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ICON_SRC=""
+          for candidate in public/icon-maskable-512.png public/icon-512.png public/icon-192.png; do
+            if [ -f "$candidate" ]; then ICON_SRC="$candidate"; break; fi
+          done
+          if [ -n "$ICON_SRC" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              if [ -d "$dir" ]; then
+                cp -f "$ICON_SRC" "$dir/ic_launcher.png" || true
+                cp -f "$ICON_SRC" "$dir/ic_launcher_round.png" || true
+                cp -f "$ICON_SRC" "$dir/ic_launcher_foreground.png" || true
+              fi
+            done
+          fi
 
       - name: Build debug APK
         working-directory: app-source/android
@@ -106,13 +173,12 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-
           test -f app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload NIOS Hub APK
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: NIOS-Hub-Android-APK
+          name: ${{ steps.extract.outputs.artifact_name }}
           path: app-source/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
